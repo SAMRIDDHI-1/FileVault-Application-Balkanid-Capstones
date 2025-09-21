@@ -1,0 +1,105 @@
+type User {
+  id: ID!
+  email: String!
+  name: String!
+  role: String!
+  storageQuota: Int!
+  storageUsed: Int!
+  createdAt: String!
+  updatedAt: String!
+}
+
+type FileHash {
+  id: ID!
+  sha256Hash: String!
+  filePath: String!
+  fileSize: Int!
+  mimeType: String!
+  referenceCount: Int!
+  createdAt: String!
+}
+
+type File {
+  id: ID!
+  userId: String!
+  fileHashId: String!
+  originalName: String!
+  displayName: String!
+  description: String
+  tags: [String!]!
+  folderPath: String!
+  sharingMode: String!
+  downloadCount: Int!
+  createdAt: String!
+  updatedAt: String!
+  fileHash: FileHash
+  user: User
+}
+
+type StorageStats {
+  totalStorageUsed: Int!
+  originalStorageUsed: Int!
+  storageSavings: Int!
+  storageSavingsPercent: Float!
+  fileCount: Int!
+  uniqueFileCount: Int!
+}
+
+type AuditLog {
+  id: ID!
+  userId: String
+  action: String!
+  resourceType: String!
+  resourceId: String
+  details: String
+  ipAddress: String
+  userAgent: String
+  createdAt: String!
+}
+
+type AuthPayload {
+  token: String!
+  user: User!
+}
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+input RegisterInput {
+  email: String!
+  password: String!
+  name: String!
+}
+
+input FileFilter {
+  search: String
+  mimeTypes: [String!]
+  tags: [String!]
+  sizeMin: Int
+  sizeMax: Int
+  dateFrom: String
+  dateTo: String
+  uploaderId: String
+}
+
+type Query {
+  me: User
+  files(filter: FileFilter, limit: Int, offset: Int): [File!]!
+  file(id: ID!): File
+  storageStats: StorageStats!
+  
+  # Admin queries
+  users: [User!]!
+  allFiles(filter: FileFilter, limit: Int, offset: Int): [File!]!
+  auditLogs(limit: Int, offset: Int): [AuditLog!]!
+}
+
+type Mutation {
+  register(input: RegisterInput!): AuthPayload!
+  login(input: LoginInput!): AuthPayload!
+  
+  deleteFile(fileId: ID!): Boolean!
+  updateFileSharing(fileId: ID!, sharingMode: String!): Boolean!
+}

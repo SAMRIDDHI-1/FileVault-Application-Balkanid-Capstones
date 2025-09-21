@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: filevault_postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-filevault}
+      POSTGRES_USER: ${POSTGRES_USER:-filevault_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-filevault_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-filevault_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: filevault_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: filevault_backend
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-filevault}
+      - POSTGRES_USER=${POSTGRES_USER:-filevault_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-filevault_password}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - PORT=8080
+      - JWT_SECRET=${JWT_SECRET:-your-super-secret-jwt-key}
+      - UPLOAD_PATH=/app/uploads
+      - MAX_FILE_SIZE=${MAX_FILE_SIZE:-10485760}
+      - DEFAULT_USER_QUOTA=${DEFAULT_USER_QUOTA:-10485760}
+      - RATE_LIMIT_REQUESTS=${RATE_LIMIT_REQUESTS:-2}
+      - RATE_LIMIT_WINDOW=${RATE_LIMIT_WINDOW:-1s}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@filevault.com}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+      - ADMIN_NAME=${ADMIN_NAME:-Admin User}
+    ports:
+      - "8080:8080"
+    volumes:
+      - file_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=${VITE_API_URL:-http://localhost:8080}
+        - VITE_GRAPHQL_URL=${VITE_GRAPHQL_URL:-http://localhost:8080/graphql}
+    container_name: filevault_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  file_uploads:
+
+networks:
+  default:
+    name: filevault_network
